@@ -49,6 +49,63 @@ Key points:
 - **Version string** triggers a full cache clear when it changes. Pass your build hash so that deployments automatically invalidate stale caches.
 - **InMemoryCacheProvider** is available for non-browser environments (Cloudflare Workers, Node.js) where IndexedDB is not available. It caches in memory for the lifetime of the process or request.
 
+### Client-side initialization pattern
+
+In a typical setup, the client needs to fetch the config and create a StaticQL instance. Wrap this in a singleton so it's only done once:
+
+```typescript
+// src/lib/staticql-client.ts
+import { defineStaticQL, type StaticQLConfig } from "staticql";
+import { FetchRepository } from "staticql/repo/fetch";
+import { CachedRepository } from "staticql/repo/cached";
+import { IndexedDBCacheProvider } from "staticql/cache/indexeddb";
+
+let instance: ReturnType<ReturnType<typeof defineStaticQL>> | null = null;
+
+export async function getStaticQL() {
+  if (instance) return instance;
+
+  const config: StaticQLConfig = await fetch("/staticql.config.json").then(
+    (r) => r.json()
+  );
+
+  instance = defineStaticQL(config)({
+    repository: new CachedRepository(
+      new FetchRepository("/"),
+      new IndexedDBCacheProvider({ version: __STATICQL_VERSION__ })
+    ),
+  });
+
+  return instance;
+}
+
+declare const __STATICQL_VERSION__: string;
+```
+
+Inject `__STATICQL_VERSION__` at build time via your bundler. For example, in Astro/Vite:
+
+```typescript
+// astro.config.ts
+export default defineConfig({
+  vite: {
+    define: {
+      __STATICQL_VERSION__: JSON.stringify(Date.now().toString(36)),
+    },
+  },
+});
+```
+
+Then use it in components:
+
+```typescript
+const staticql = await getStaticQL();
+const { data } = await staticql
+  .from<HerbsRecord>("herbs")
+  .orderBy("name")
+  .pageSize(10)
+  .exec();
+```
+
 ## gzip
 
 The `staticql-gen-index` CLI generates `.gz` files alongside all `.jsonl` index files by default. To disable this, pass `--no-gzip`.
