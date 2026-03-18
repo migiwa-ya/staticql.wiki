@@ -257,3 +257,61 @@ The `schema` field accepts a JSON Schema (draft-7 subset) for validating records
 ```
 
 Supported keywords include `type`, `properties`, `required`, `items`, `enum`, and nested `object`/`array` types. The schema is also used by `staticql-gen-types` to generate TypeScript type definitions.
+
+---
+
+## Custom Indexers
+
+Fields declared in `customIndex` do not exist in the source data, so StaticQL needs a callback to compute their values. Pass a map of custom indexer functions to `saveIndexes`:
+
+```typescript
+// Custom indexer for a geohash field (not in the source data)
+await staticql.saveIndexes({
+  "shrines.geohash": (record) => {
+    if (record.latitude && record.longitude) {
+      return encodeGeohash(record.latitude, record.longitude);
+    }
+    return undefined;
+  },
+});
+```
+
+Key points:
+
+- The key format is `sourceName.fieldName` (e.g. `"shrines.geohash"`).
+- The field must be declared in `customIndex` in the config. If there is no matching `customIndex` entry, the callback is ignored.
+- The callback receives the full record object and should return a `string`, `string[]`, or `undefined`.
+- Returning `undefined` skips indexing for that record, which is useful for records that lack the data needed to compute the field.
+
+---
+
+## Multi-Repository
+
+By default, StaticQL reads and writes through a single repository. When your read and write targets differ (e.g. data lives on a CDN but indexes are written locally), use `defineStaticQL` to route operations to separate backends:
+
+```typescript
+import { defineStaticQL } from "staticql";
+import { FsRepository } from "staticql/repo/fs";
+import { FetchRepository } from "staticql/repo/fetch";
+
+const staticql = defineStaticQL(config)({
+  defaultRepository: new FetchRepository("https://cdn.example.com/"),
+  sourceRepositories: {
+    herbs: new FsRepository("./local-herbs"),
+  },
+  writeRepository: new FsRepository("./output"),
+});
+```
+
+### Options
+
+| Option | Description |
+|--------|-------------|
+| `defaultRepository` | Used for sources not listed in `sourceRepositories`. Also used for index reads. |
+| `sourceRepositories` | Maps source names to specific repositories. Reads for that source go to the specified repository instead of the default. |
+| `writeRepository` | All write operations (index generation) go here. If omitted, writes go to `defaultRepository`. |
+
+### Use cases
+
+- **CDN data, local index writes.** Set `defaultRepository` to a `FetchRepository` pointing at the CDN and `writeRepository` to a `FsRepository` for local output.
+- **Mixed local and remote sources.** Use `sourceRepositories` to read some sources from disk and others from a remote URL, while keeping a single `writeRepository` for generated indexes.

@@ -7,6 +7,8 @@ StaticQL is a query engine for structured static content files (Markdown, YAML, 
 - [[Configuration]] -- Setting up staticql.config.json
 - [[Performance]] -- Optimizing for speed and scale
 - [[API Reference]] -- QueryBuilder, Repositories, Cache, and utilities
+- [[Incremental Updates]] -- Updating indexes without full rebuilds
+- [[Cloudflare Workers]] -- Running StaticQL on Cloudflare Workers with R2
 
 ## Getting Started
 
