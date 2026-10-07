@@ -68,7 +68,6 @@ await indexer.updateIndexesForFiles(diffEntries);
 |----------|--------|----------|
 | `GitDiffProvider` | `staticql/diff/cli` | Local git repository. Runs `git diff` and `git show` to detect changes. |
 | `GitHubDiffProvider` | `staticql/diff/github` | CI/CD pipelines. Uses the GitHub API to compare refs without a local checkout. |
-| `FsDiffProvider` | `staticql/diff/fs` | Compares two directory snapshots. Useful when version control is not available. |
 
 Pass a provider explicitly when the default (`GitDiffProvider`) is not appropriate:
 

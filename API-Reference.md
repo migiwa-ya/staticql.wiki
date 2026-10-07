@@ -153,4 +153,3 @@ For incremental index updates, use a diff provider to extract changed files, the
 | `extractDiff` | `staticql/diff` | Core diff extraction function |
 | Git CLI diff | `staticql/diff/cli` | Runs `git diff` locally |
 | GitHub API diff | `staticql/diff/github` | Uses the GitHub API to get changed files |
-| Filesystem diff | `staticql/diff/fs` | Compares filesystem state |
