@@ -59,6 +59,32 @@ interface PageInfo {
 | `R2Repository` | `staticql/repo/workers-r2` | Cloudflare Workers | Reads from Cloudflare R2 storage |
 | `CachedRepository` | `staticql/repo/cached` | Any | Wraps another repository with a caching layer |
 
+### StorageRepository (custom implementations)
+
+An implementation must distinguish confirmed absence from a storage failure:
+
+| Method | Confirmed absence | Other failures |
+|--------|-------------------|----------------|
+| `readFile(path)` | Reject with `NotFoundError` | Reject with the original or a descriptive error |
+| `openFileStream(path)` | Reject with `NotFoundError` | Reject on open failure; propagate errors while reading the stream |
+| `exists(path)` | Resolve to `false` | Reject when existence cannot be determined |
+
+Confirmed absence includes HTTP 404, filesystem `ENOENT` or `ENOTDIR`, and R2 `get()` returning `null`. HTTP 403/5xx, permission errors, network failures, stream read failures, and invalid index JSON must not be converted into absence. Index queries propagate these failures instead of returning empty or incomplete results. Fetch HTTP errors include the requested URL and status.
+
+```typescript
+import { NotFoundError, isNotFoundError } from "staticql";
+
+// When your backend confirms the path is absent:
+throw new NotFoundError(path, { cause: backendError });
+
+// Recognize confirmed absence, including errors from another loaded copy:
+isNotFoundError(error);
+```
+
+Empty index files (zero entries) are read as having no entries. For source-loading compatibility, the built-in `R2Repository.readFile()` returns `""` when an object is absent; its `openFileStream()` and `exists()` follow the rules above. A `CachedRepository` wraps reads through the inner `readFile()`, so this R2 exception also produces an empty stream for absent files.
+
+This changes the behavior of custom repositories compared with v0.13.3: an ordinary error for absence now rejects the index query. Return `NotFoundError` for confirmed absence and reserve other errors for failures. Automatic retries are left to the caller.
+
 ## CacheProviders
 
 | Provider | Import | Environment |
