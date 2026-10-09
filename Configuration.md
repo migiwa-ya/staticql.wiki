@@ -94,6 +94,40 @@ Defines indexes on fields that exist directly in the source records. A `slug` in
 
 Relation-derived indexes are also generated automatically. When a relation references a field (via `localKey` or `foreignKey`), an index for that field is created without manual configuration.
 
+#### Indexing fields of related records
+
+An `index` key can also start with the name of one of the source's own relations. The rest of the path is resolved on the related records, so you can filter the source by a field of its related records.
+
+```json
+"s": {
+  "relations": {
+    "r": { "type": "hasMany", "to": "t", "localKey": "rel", "foreignKey": "slug" }
+  },
+  "index": {
+    "r.name": {},
+    "r.meta.title": {}
+  }
+}
+```
+
+With this config, `where("r.name", "eq", "...")` returns the `s` records whose related `t` records have that `name`. A nested data field of the related record, such as `r.meta.title`, works the same way. Through relations (`hasOneThrough`, `hasManyThrough`) resolve the path on the `to` source.
+
+Only one relation hop is supported. If the second segment of the path is itself a relation of the related source, the path would have to follow two relations, and StaticQL rejects the configuration when it resolves the source (for example at `saveIndexes()`):
+
+```json
+"t": {
+  "relations": {
+    "x": { "type": "hasMany", "to": "u", "localKey": "next", "foreignKey": "slug" }
+  }
+}
+```
+
+```
+[s] index path "r.x.name" traverses relation "x" on related source "t"; only one-hop relation paths ("<relation>.<field>") are supported
+```
+
+The same applies to `r.x`. Paths that follow two or more relations are not supported at this time.
+
 ### `customIndex`
 
 Defines indexes on computed or virtual fields that do not exist directly in the source data. The structure is identical to `index`.
