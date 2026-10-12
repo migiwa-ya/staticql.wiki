@@ -9,6 +9,7 @@ StaticQL is a query engine for structured static content files (Markdown, YAML, 
 - [[API Reference]] -- QueryBuilder, Repositories, Cache, and utilities
 - [[Incremental Updates]] -- Updating indexes without full rebuilds
 - [[Cloudflare Workers]] -- Running StaticQL on Cloudflare Workers with R2
+- [[File Protocol]] -- Running StaticQL on pages opened from disk (`file://`)
 
 ## Getting Started
 

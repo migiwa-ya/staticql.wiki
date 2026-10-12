@@ -57,6 +57,7 @@ interface PageInfo {
 | `FsRepository` | `staticql/repo/fs` | Node.js | Reads from the local filesystem |
 | `FetchRepository` | `staticql/repo/fetch` | Browser, Workers | HTTP fetch from a CDN or URL |
 | `R2Repository` | `staticql/repo/workers-r2` | Cloudflare Workers | Reads from Cloudflare R2 storage |
+| `ScriptRepository` | `staticql/repo/script` | Browser (`file://`) | Reads read-only `<path>.js` payload scripts next to the page. See [[File Protocol]] |
 | `CachedRepository` | `staticql/repo/cached` | Any | Wraps another repository with a caching layer |
 
 ### StorageRepository (custom implementations)
@@ -69,7 +70,7 @@ An implementation must distinguish confirmed absence from a storage failure:
 | `openFileStream(path)` | Reject with `NotFoundError` | Reject on open failure; propagate errors while reading the stream |
 | `exists(path)` | Resolve to `false` | Reject when existence cannot be determined |
 
-Confirmed absence includes HTTP 404, filesystem `ENOENT` or `ENOTDIR`, and R2 `get()` returning `null`. HTTP 403/5xx, permission errors, network failures, stream read failures, and invalid index JSON must not be converted into absence. Index queries propagate these failures instead of returning empty or incomplete results. Fetch HTTP errors include the requested URL and status.
+Confirmed absence includes HTTP 404, filesystem `ENOENT` or `ENOTDIR`, and R2 `get()` returning `null`. `ScriptRepository` is the exception: a `<script>` element cannot tell a missing file from an unreadable one, so in its default `lenient` mode any file that fails to load is treated as absent. Its `manifest` mode keeps the rule. See [[File Protocol]]. HTTP 403/5xx, permission errors, network failures, stream read failures, and invalid index JSON must not be converted into absence. Index queries propagate these failures instead of returning empty or incomplete results. Fetch HTTP errors include the requested URL and status.
 
 ```typescript
 import { NotFoundError, isNotFoundError } from "staticql";
@@ -158,6 +159,27 @@ npx staticql-gen-index config.json output/ --manifest
 
 # Incremental update
 npx staticql-gen-index config.json output/ --incremental --diff-file=diff.json
+```
+
+### Generate Script Payloads
+
+Converts the output of `staticql-gen-index` into `<path>.js` payload scripts for `ScriptRepository` on `file://` pages. See [[File Protocol]].
+
+```bash
+npx staticql-gen-script <config> <dataDir> <outputDir> [--manifest]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--manifest` | Also write `manifest.js`, a list of every payload path, for `ScriptRepository`'s `manifest` mode. |
+
+`<outputDir>` must be empty or not exist yet, and must not overlap `<dataDir>`. The command writes nothing and exits with an error otherwise.
+
+Example:
+
+```bash
+npx staticql-gen-index config.json data
+npx staticql-gen-script config.json data dist/payload --manifest
 ```
 
 ### Generate Types
